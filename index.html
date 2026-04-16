@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Policy Iteration vs Value Iteration</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.75;
+      color: #1a1a2e;
+      background: #f0f4f0;
+      padding: 30px 20px;
+    }
+
+    .page {
+      max-width: 880px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+      padding: 48px 56px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 36px;
+      border-bottom: 3px solid #047857;
+      padding-bottom: 24px;
+    }
+    .header h1 {
+      font-size: 1.85em;
+      color: #1a1a2e;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+    .header h3 {
+      font-size: 1em;
+      font-weight: 500;
+      color: #047857;
+      margin-top: 6px;
+    }
+    .header .subtitle {
+      margin-top: 8px;
+      font-size: 1em;
+      color: #555;
+    }
+
+    /* Section heading */
+    .section-heading {
+      font-size: 1.12em;
+      font-weight: 800;
+      color: #1a1a2e;
+      margin-bottom: 14px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #e0e0e0;
+    }
+
+    /* Shared assumption banner */
+    .assumption-box {
+      background: #f0fdf4;
+      border-left: 6px solid #047857;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 36px;
+      font-size: 0.97em;
+    }
+    .assumption-box strong { color: #065f46; }
+    .assumption-box .tags {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .assumption-box .tag {
+      background: #fff;
+      border: 1px solid #6ee7b7;
+      border-radius: 6px;
+      padding: 5px 13px;
+      font-size: 0.91em;
+      font-weight: 600;
+      color: #065f46;
+    }
+
+    /* Big picture: two method cards */
+    .method-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 36px;
+    }
+    .method-card {
+      border-radius: 10px;
+      padding: 24px;
+      border-top: 5px solid;
+    }
+    .card-pi { border-color: #2563eb; background: #eff6ff; }
+    .card-vi { border-color: #d97706; background: #fffbeb; }
+
+    .method-card .tag {
+      display: inline-block;
+      font-size: 0.78em;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 2px 10px;
+      border-radius: 20px;
+      margin-bottom: 10px;
+    }
+    .card-pi .tag { background: #dbeafe; color: #1e3a8a; }
+    .card-vi .tag { background: #fde68a; color: #78350f; }
+
+    .method-card h2 { font-size: 1.1em; font-weight: 800; margin-bottom: 8px; }
+    .card-pi h2 { color: #1e3a8a; }
+    .card-vi h2 { color: #92400e; }
+
+    .method-card .motto {
+      font-size: 1em;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 6px;
+      display: inline-block;
+      margin-bottom: 12px;
+    }
+    .card-pi .motto { background: #2563eb; color: #fff; }
+    .card-vi .motto { background: #d97706; color: #fff; }
+
+    .method-card p { font-size: 0.93em; color: #444; }
+
+    /* Math dark box */
+    .math-box {
+      background: #1a1a2e;
+      border-radius: 10px;
+      padding: 20px 24px;
+      margin: 12px 0;
+    }
+    .math-box .label {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 0.8em;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .math-box.blue  .label { color: #60a5fa; }
+    .math-box.amber .label { color: #fbbf24; }
+    .math-line {
+      font-family: 'Courier New', monospace;
+      font-size: 1em;
+      color: #f8f8f2;
+      line-height: 2;
+    }
+    .hl-pi    { color: #60a5fa; font-weight: 700; }
+    .hl-vi    { color: #fbbf24; font-weight: 700; }
+    .hl-max   { color: #a8ff78; font-weight: 700; }
+    .hl-r     { color: #ff79c6; }
+    .hl-gamma { color: #8be9fd; }
+    .hl-v     { color: #bd93f9; }
+
+    /* Policy Iteration deep dive */
+    .pi-section { margin-bottom: 36px; }
+
+    .pi-steps {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .pi-step-box {
+      border-radius: 8px;
+      padding: 20px;
+      border: 2px solid;
+    }
+    .pi-step-eval { border-color: #93c5fd; background: #eff6ff; }
+    .pi-step-impr { border-color: #6ee7b7; background: #f0fdf4; }
+
+    .pi-step-box .step-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .step-circle {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      font-weight: 800;
+      font-size: 0.9em;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .pi-step-eval .step-circle { background: #2563eb; }
+    .pi-step-impr .step-circle { background: #059669; }
+
+    .pi-step-box h3 { font-size: 0.97em; font-weight: 800; }
+    .pi-step-eval h3 { color: #1e3a8a; }
+    .pi-step-impr h3 { color: #065f46; }
+
+    .pi-step-box p { font-size: 0.92em; color: #444; margin-top: 8px; }
+
+    /* Flow diagram for Policy Iteration */
+    .flow-pi {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      flex-wrap: wrap;
+      margin: 16px 0;
+    }
+    .flow-node {
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.88em;
+      font-weight: 700;
+      text-align: center;
+      min-width: 100px;
+    }
+    .fn-start  { background: #e0e7ff; color: #1e3a8a; border: 2px solid #6366f1; }
+    .fn-eval   { background: #dbeafe; color: #1e3a8a; border: 2px solid #2563eb; }
+    .fn-impr   { background: #d1fae5; color: #065f46; border: 2px solid #059669; }
+    .fn-check  { background: #fef9c3; color: #78350f; border: 2px solid #d97706; }
+    .fn-end    { background: #1a1a2e; color: #a8ff78; border: 2px solid #a8ff78; }
+    .flow-arrow {
+      color: #aaa;
+      font-size: 1.2em;
+      padding: 0 6px;
+      font-weight: 300;
+    }
+    .flow-back {
+      font-size: 0.78em;
+      color: #888;
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    /* Value Iteration deep dive */
+    .vi-section { margin-bottom: 36px; }
+
+    .vi-idea {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-left: 5px solid #d97706;
+      border-radius: 8px;
+      padding: 16px 20px;
+      font-size: 0.93em;
+      margin-bottom: 16px;
+    }
+    .vi-idea strong { color: #92400e; }
+
+    /* VI step-by-step */
+    .vi-steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .vi-step {
+      display: grid;
+      grid-template-columns: 30px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    .vi-step-num {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: #d97706;
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.85em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .vi-step-body { font-size: 0.93em; padding-top: 3px; }
+
+    /* Side-by-side trace */
+    .trace-section { margin-bottom: 36px; }
+
+    .trace-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .trace-box {
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid;
+    }
+    .trace-box.pi-trace { border-color: #93c5fd; }
+    .trace-box.vi-trace { border-color: #fde68a; }
+    .trace-header {
+      padding: 10px 16px;
+      font-weight: 800;
+      font-size: 0.92em;
+    }
+    .pi-trace .trace-header { background: #2563eb; color: #fff; }
+    .vi-trace .trace-header { background: #d97706; color: #fff; }
+    .trace-row {
+      display: grid;
+      grid-template-columns: 60px 1fr;
+      font-size: 0.85em;
+      border-top: 1px solid #e0e0e0;
+    }
+    .trace-iter {
+      background: #f8f9fa;
+      padding: 8px 10px;
+      font-weight: 700;
+      text-align: center;
+      color: #555;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .trace-action {
+      padding: 8px 12px;
+      color: #333;
+    }
+    .pi-trace .trace-action strong { color: #1e3a8a; }
+    .vi-trace .trace-action strong { color: #92400e; }
+
+    /* Comparison table */
+    .comparison-section { margin-bottom: 36px; }
+
+    table.main {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92em;
+    }
+    table.main thead tr { background: #1a1a2e; color: #fff; }
+    table.main thead th { padding: 11px 14px; text-align: left; font-weight: 700; }
+    table.main thead th:first-child { width: 28%; }
+    table.main tbody tr:nth-child(even) { background: #f8f9fa; }
+    table.main tbody tr:nth-child(odd)  { background: #fff; }
+    table.main tbody td {
+      padding: 9px 14px;
+      border-bottom: 1px solid #e0e0e0;
+      vertical-align: middle;
+    }
+    table.main tbody td:first-child { font-weight: 700; color: #047857; }
+    .pi-cell  { color: #1e3a8a; font-weight: 600; }
+    .vi-cell  { color: #92400e; font-weight: 600; }
+    .same-cell { color: #374151; }
+
+    /* When to use */
+    .when-section { margin-bottom: 36px; }
+
+    .when-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .when-box {
+      border-radius: 8px;
+      padding: 20px;
+      font-size: 0.93em;
+    }
+    .when-pi { background: #eff6ff; border: 1px solid #bfdbfe; border-top: 4px solid #2563eb; }
+    .when-vi { background: #fffbeb; border: 1px solid #fde68a; border-top: 4px solid #d97706; }
+    .when-box h3 { font-size: 0.97em; font-weight: 800; margin-bottom: 10px; }
+    .when-pi h3 { color: #1e3a8a; }
+    .when-vi h3 { color: #92400e; }
+    .when-item {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 0.92em;
+    }
+    .when-item .icon { flex-shrink: 0; font-weight: 800; }
+    .when-pi .icon { color: #2563eb; }
+    .when-vi .icon { color: #d97706; }
+
+    /* Summary */
+    .summary {
+      background: #1a1a2e;
+      color: #fff;
+      border-radius: 10px;
+      padding: 26px 30px;
+      text-align: center;
+    }
+    .summary .big-rule {
+      font-size: 1.1em;
+      font-weight: 800;
+      color: #a8ff78;
+      margin-bottom: 10px;
+    }
+    .summary .one-liner {
+      font-size: 0.96em;
+      color: #ddd;
+      max-width: 660px;
+      margin: 0 auto 22px;
+      line-height: 1.75;
+    }
+    .summary .pills {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      border-radius: 8px;
+      padding: 12px 18px;
+      font-weight: 700;
+      font-size: 0.9em;
+      min-width: 200px;
+      text-align: left;
+    }
+    .pill .when { font-size: 0.8em; font-weight: 400; opacity: 0.85; display: block; margin-bottom: 4px; }
+    .pill-pi { background: #2563eb; color: #fff; }
+    .pill-vi { background: #d97706; color: #fff; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .page {
+        box-shadow: none;
+        border-radius: 0;
+        padding: 30px 40px;
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>Policy Iteration vs Value Iteration</h1>
+    <h3>Dr. Elbasheer</h3>
+    <div class="subtitle">Reinforcement Learning: Two Dynamic Programming Approaches</div>
+  </div>
+
+  <!-- Shared assumption -->
+  <div class="assumption-box">
+    <strong>Both methods share the same starting point.</strong> They are Dynamic Programming algorithms
+    for finding the optimal policy in a known MDP. The environment model must be fully available.
+    <div class="tags">
+      <span class="tag">Transition probabilities P(s'|s,a) are known</span>
+      <span class="tag">Rewards R(s,a) are known</span>
+      <span class="tag">No sampling from the environment</span>
+      <span class="tag">Guaranteed to find the optimal policy</span>
+    </div>
+  </div>
+
+  <!-- Big picture cards -->
+  <div class="section-heading">The core idea of each method</div>
+  <div class="method-cards">
+    <div class="method-card card-pi">
+      <span class="tag">Method 1</span>
+      <h2>Policy Iteration</h2>
+      <div class="motto">Evaluate, then Improve</div>
+      <p>Start with any policy. Fully evaluate it to get exact state values.
+      Then improve the policy using those values. Repeat until the policy stops changing.
+      The two steps are always kept separate.</p>
+    </div>
+    <div class="method-card card-vi">
+      <span class="tag">Method 2</span>
+      <h2>Value Iteration</h2>
+      <div class="motto">Improve While Evaluating</div>
+      <p>Skip the separate evaluation step entirely. At every iteration, update each state value
+      directly toward the optimal value using a single Bellman update. Extract the final policy
+      only after the values converge.</p>
+    </div>
+  </div>
+
+  <!-- Policy Iteration deep dive -->
+  <div class="pi-section">
+    <div class="section-heading">1. Policy Iteration in detail</div>
+
+    <div class="pi-steps">
+      <div class="pi-step-box pi-step-eval">
+        <div class="step-label">
+          <div class="step-circle">1</div>
+          <h3>Policy Evaluation</h3>
+        </div>
+        <p>Given the current policy &pi;, compute the value function V<sup>&pi;</sup>(s) for every state.
+        This means asking: if the agent follows &pi; forever, what is the expected total reward from each state?</p>
+        <p style="margin-top:8px;">This step solves (or iteratively approximates) the Bellman equation for the fixed policy:</p>
+      </div>
+      <div class="pi-step-box pi-step-impr">
+        <div class="step-label">
+          <div class="step-circle">2</div>
+          <h3>Policy Improvement</h3>
+        </div>
+        <p>Given the value function V<sup>&pi;</sup>(s), update the policy by choosing the action that
+        maximizes the expected return from each state. If the policy does not change, it is optimal.</p>
+        <p style="margin-top:8px;">The improvement step uses the greedy update:</p>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+      <div class="math-box blue">
+        <div class="label">Policy Evaluation Update (repeat until convergence)</div>
+        <div class="math-line">
+          <span class="hl-v">V<sup>&pi;</sup>(s)</span> =
+          <span class="hl-r">R<sup>&pi;</sup>(s)</span> +
+          <span class="hl-gamma">&gamma;</span>
+          &Sigma;<sub>s'</sub>
+          <span class="hl-pi">P<sup>&pi;</sup>(s'|s)</span>
+          <span class="hl-v">V<sup>&pi;</sup>(s')</span>
+        </div>
+      </div>
+      <div class="math-box blue">
+        <div class="label">Policy Improvement (greedy update)</div>
+        <div class="math-line">
+          <span class="hl-pi">&pi;<sub>new</sub>(s)</span> =
+          <span class="hl-max">argmax<sub>a</sub></span>
+          &Sigma;<sub>s'</sub>
+          P(s'|s,a) [<span class="hl-r">R(s,a)</span> +
+          <span class="hl-gamma">&gamma;</span>
+          <span class="hl-v">V<sup>&pi;</sup>(s')</span>]
+        </div>
+      </div>
+    </div>
+
+    <!-- Flow -->
+    <p style="margin: 18px 0 10px; font-size:0.93em; font-weight:600; color:#444;">The algorithm cycles between these two steps:</p>
+    <div class="flow-pi">
+      <div class="flow-node fn-start">Start with<br>any &pi;</div>
+      <div class="flow-arrow">&rarr;</div>
+      <div class="flow-node fn-eval">Step 1<br>Evaluate &pi;<br>to get V<sup>&pi;</sup></div>
+      <div class="flow-arrow">&rarr;</div>
+      <div class="flow-node fn-impr">Step 2<br>Improve &pi;<br>greedily</div>
+      <div class="flow-arrow">&rarr;</div>
+      <div class="flow-node fn-check">Policy<br>changed?</div>
+      <div class="flow-arrow">&rarr;</div>
+      <div class="flow-node fn-end">Optimal<br>&pi;*</div>
+    </div>
+    <div class="flow-back">if yes: go back to Step 1 &nbsp;|&nbsp; if no: done</div>
+
+    <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:14px 18px; margin-top:16px; font-size:0.92em;">
+      <strong>Main point:</strong> Policy evaluation in Step 1 runs to convergence (or solves the linear system exactly)
+      before Step 2 begins. This is what makes Policy Iteration more expensive per outer iteration,
+      but it typically needs very few outer iterations to converge.
+    </div>
+  </div>
+
+  <!-- Value Iteration deep dive -->
+  <div class="vi-section">
+    <div class="section-heading">2. Value Iteration in detail</div>
+
+    <div class="vi-idea">
+      <strong>The insight behind Value Iteration:</strong> we do not need to fully evaluate a policy
+      before improving it. Instead, we apply the Bellman optimality update directly at every step.
+      Evaluation and improvement happen simultaneously in a single sweep.
+    </div>
+
+    <div class="math-box amber" style="margin-bottom:16px;">
+      <div class="label">Value Iteration Update (applied to every state at each iteration)</div>
+      <div class="math-line">
+        <span class="hl-vi">V<sub>k+1</sub>(s)</span> =
+        <span class="hl-max">max<sub>a</sub></span>
+        &Sigma;<sub>s'</sub>
+        P(s'|s,a) [<span class="hl-r">R(s,a)</span> +
+        <span class="hl-gamma">&gamma;</span>
+        <span class="hl-v">V<sub>k</sub>(s')</span>]
+      </div>
+    </div>
+
+    <div class="vi-steps-list">
+      <div class="vi-step">
+        <div class="vi-step-num">1</div>
+        <div class="vi-step-body">Initialize V(s) = 0 for all states (or any arbitrary values)</div>
+      </div>
+      <div class="vi-step">
+        <div class="vi-step-num">2</div>
+        <div class="vi-step-body">
+          For every state s, apply the update: take the max over all actions of the expected discounted value.
+          This is the Bellman optimality equation applied directly.
+        </div>
+      </div>
+      <div class="vi-step">
+        <div class="vi-step-num">3</div>
+        <div class="vi-step-body">Repeat step 2 until the maximum change in any V(s) is smaller than a small threshold &epsilon;</div>
+      </div>
+      <div class="vi-step">
+        <div class="vi-step-num">4</div>
+        <div class="vi-step-body">
+          Extract the policy at the end: &pi;*(s) = argmax<sub>a</sub> &Sigma;<sub>s'</sub> P(s'|s,a) [R(s,a) + &gamma; V(s')]
+        </div>
+      </div>
+    </div>
+
+    <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:14px 18px; font-size:0.92em;">
+      <strong>Main point:</strong> Value Iteration never maintains an explicit policy during the process.
+      It only works with the value function V(s). The policy is derived once at the end.
+      Each iteration is a single equation per state, which is why it is simpler to implement.
+    </div>
+  </div>
+
+  <!-- Side-by-side trace -->
+  <div class="trace-section">
+    <div class="section-heading">3. What each method does per iteration</div>
+    <p style="font-size:0.93em; margin-bottom:14px;">
+      This is the most important practical difference. Consider a problem with 4 states and 2 actions.
+    </p>
+    <div class="trace-grid">
+      <div class="trace-box pi-trace">
+        <div class="trace-header">Policy Iteration</div>
+        <div class="trace-row">
+          <div class="trace-iter">Iter 1</div>
+          <div class="trace-action"><strong>Evaluate</strong> the initial policy fully (run inner loop until V<sup>&pi;</sup> converges), then <strong>improve</strong> policy greedily</div>
+        </div>
+        <div class="trace-row">
+          <div class="trace-iter">Iter 2</div>
+          <div class="trace-action"><strong>Evaluate</strong> the new policy fully again, then <strong>improve</strong> again</div>
+        </div>
+        <div class="trace-row">
+          <div class="trace-iter">Iter 3</div>
+          <div class="trace-action">Evaluate and improve. Policy does not change. <strong>Done.</strong></div>
+        </div>
+        <div class="trace-row">
+          <div class="trace-iter" style="color:#2563eb;">Result</div>
+          <div class="trace-action">3 outer iterations. Each costly. Total iterations: small.</div>
+        </div>
+      </div>
+
+      <div class="trace-box vi-trace">
+        <div class="trace-header">Value Iteration</div>
+        <div class="trace-row">
+          <div class="trace-iter">Iter 1</div>
+          <div class="trace-action">One sweep: update <strong>V(s)</strong> for every state using the max Bellman update</div>
+        </div>
+        <div class="trace-row">
+          <div class="trace-iter">Iter 2</div>
+          <div class="trace-action">One sweep again: V values get closer to V*</div>
+        </div>
+        <div class="trace-row">
+          <div class="trace-iter">... k</div>
+          <div class="trace-action">Repeat until values stop changing (within threshold &epsilon;)</div>
+        </div>
+        <div class="trace-row">
+          <div class="trace-iter" style="color:#d97706;">Result</div>
+          <div class="trace-action">More iterations. Each very cheap. Extract &pi;* once at the end.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Comparison table -->
+  <div class="comparison-section">
+    <div class="section-heading">4. Here go is the comparison of them</div>
+    <table class="main">
+      <thead>
+        <tr>
+          <th>Property</th>
+          <th>Policy Iteration</th>
+          <th>Value Iteration</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Model required</td>
+          <td class="same-cell">Yes (P and R known)</td>
+          <td class="same-cell">Yes (P and R known)</td>
+        </tr>
+        <tr>
+          <td>What is maintained</td>
+          <td class="pi-cell">Explicit policy &pi; + value function V</td>
+          <td class="vi-cell">Only value function V</td>
+        </tr>
+        <tr>
+          <td>Update rule per step</td>
+          <td class="pi-cell">Bellman for fixed &pi; (evaluation) then greedy improvement</td>
+          <td class="vi-cell">Bellman optimality update (max over actions) directly</td>
+        </tr>
+        <tr>
+          <td>Evaluation per outer iteration</td>
+          <td class="pi-cell">Full convergence (can be expensive)</td>
+          <td class="vi-cell">One sweep only</td>
+        </tr>
+        <tr>
+          <td>Number of outer iterations</td>
+          <td class="pi-cell">Small (converges fast)</td>
+          <td class="vi-cell">Larger (but each is trivial)</td>
+        </tr>
+        <tr>
+          <td>When is policy extracted</td>
+          <td class="pi-cell">At every iteration (maintained throughout)</td>
+          <td class="vi-cell">Once at the end after V converges</td>
+        </tr>
+        <tr>
+          <td>Implementation complexity</td>
+          <td class="pi-cell">Two nested loops</td>
+          <td class="vi-cell">One loop</td>
+        </tr>
+        <tr>
+          <td>Preferred when</td>
+          <td class="pi-cell">Small state space, exact evaluation feasible</td>
+          <td class="vi-cell">Moderate state space, simpler code preferred</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- When to use -->
+  <div class="when-section">
+    <div class="section-heading">5. When to use each</div>
+    <div class="when-grid">
+      <div class="when-box when-pi">
+        <h3>Use Policy Iteration when</h3>
+        <div class="when-item"><span class="icon">+</span><span>The state space is small and policy evaluation is cheap</span></div>
+        <div class="when-item"><span class="icon">+</span><span>You want exact values at each step (no approximation)</span></div>
+        <div class="when-item"><span class="icon">+</span><span>You want the fewest number of outer iterations overall</span></div>
+        <div class="when-item"><span class="icon">+</span><span>You need an explicit policy at every stage of the process</span></div>
+      </div>
+      <div class="when-box when-vi">
+        <h3>Use Value Iteration when</h3>
+        <div class="when-item"><span class="icon">+</span><span>The state space is moderate and full evaluation is too expensive</span></div>
+        <div class="when-item"><span class="icon">+</span><span>You want a simpler implementation with one loop</span></div>
+        <div class="when-item"><span class="icon">+</span><span>You only need the final policy, not an intermediate one</span></div>
+        <div class="when-item"><span class="icon">+</span><span>You are comfortable with iterative convergence to V*</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary -->
+  <div class="summary">
+    <div class="big-rule">Therefore, we can say</div>
+    <div class="one-liner">
+      Policy Iteration fully evaluates the current policy before improving it,
+      so each outer iteration is expensive but there are very few of them.
+      Value Iteration skips full evaluation and directly pushes each state value
+      toward optimality in one sweep, so each iteration is cheap but there are more of them.
+      Both reach the same optimal answer.
+    </div>
+    <div class="pills">
+      <div class="pill pill-pi">
+        <span class="when">Separate evaluate then improve</span>
+        Policy Iteration
+      </div>
+      <div class="pill pill-vi">
+        <span class="when">One update, all at once</span>
+        Value Iteration
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
